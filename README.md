@@ -6,7 +6,7 @@ a PyTorch-distilled embedding model for search by meaning, timestamps into lectu
 small on-device language model that answers questions with citations. Nothing leaves the device.
 
 [Website](https://retrieve-cs9.pages.dev) · [Privacy policy](https://retrieve-cs9.pages.dev/privacy) ·
-Google Play (in closed testing, waiting for approval) · Demo video (coming soon)
+Google Play (in closed testing, waiting for approval) · [Demo video](docs/demo/retrieve-demo.mp4)
 
 ![Retrieve: find the slide, not the folder](web/assets/og.png)
 
