@@ -16,7 +16,7 @@ import java.io.File
 /**
  * Phase 7 latency benchmark (spec §6): the warm index, 20 warm-up queries, then every query in the
  * pushed workload, each timed end to end on the device. Two paths are timed per query:
- *  - keyword: Kotlin -> JNI -> C++ parse/plan/BM25 top 20 -> Kotlin hits (the CV bullet's number);
+ *  - keyword: Kotlin -> JNI -> C++ parse/plan/BM25 top 20 -> Kotlin hits;
  *  - app: SearchRepository.search, i.e. what the Search screen waits for (hybrid for plain
  *    questions: embedding the query, the semantic scan, fusion and the Room lookup).
  * Writes one JSON line per query to search_latency.jsonl; scripts/search_latency.sh computes P50/P99.

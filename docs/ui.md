@@ -30,8 +30,7 @@ Retrieve already stores the same thing on every row: `Document.module`, `Documen
 same two fields copied onto every `Chunk`. So the folders don't need new tables; they are a
 `GROUP BY module, week` over what is already there. The part worth adding is that **every folder is
 also a query**: opening COMP26120 › Week 6 is the same as searching `module:COMP26120 week:6`. That
-keeps the UI work tied to the query language (spec §5.3) instead of being polish for its own sake
-(spec §10).
+keeps the UI work tied to the query language instead of being polish for its own sake.
 
 ## 2. What Blitz does that is worth copying
 
@@ -51,7 +50,7 @@ keeps the UI work tied to the query language (spec §5.3) instead of being polis
 ### What not to copy
 
 Teach progress, XP and streaks, Review feeds, Listen/podcasts, the research panel, accent themes,
-archived projects. None of them map to search, and spec §10 says default Material 3 is fine.
+archived projects. None of them map to search, and default Material 3 is fine.
 Blitz's visual style (rounded 16dp cards, one brand colour, muted secondary text, pill buttons)
 is easy to approximate with M3 defaults plus a seed colour; don't spend more than that on it.
 

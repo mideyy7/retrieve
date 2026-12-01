@@ -5,6 +5,6 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 ADB="${ADB:-$HOME/Library/Android/sdk/platform-tools/adb}"
 MODEL=spikes/third_party/litertlm/gemma3-1b-it-int4.litertlm
-[[ -f $MODEL ]] || { echo "missing $MODEL (see docs/NOTES.md, Spike 1)" >&2; exit 1; }
+[[ -f $MODEL ]] || { echo "missing $MODEL (Gemma 3 1B .litertlm from Hugging Face; accept the Gemma licence first)" >&2; exit 1; }
 "$ADB" shell mkdir -p /sdcard/Android/data/com.mideyy7.retrieve.debug/files/llm
 "$ADB" push "$MODEL" /sdcard/Android/data/com.mideyy7.retrieve.debug/files/llm/
