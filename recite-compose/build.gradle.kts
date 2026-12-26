@@ -6,9 +6,8 @@ plugins {
 
 android {
     namespace = "io.github.mideyy7.recite.compose"
-    compileSdk {
-        version = release(37) { minorApiLevel = 2 }
-    }
+    // Apps must compile against at least this, so don't ask for a minor release.
+    compileSdk = 37
     defaultConfig { minSdk = 23 }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
