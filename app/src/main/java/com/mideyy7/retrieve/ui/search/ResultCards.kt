@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import com.mideyy7.retrieve.R
 import com.mideyy7.retrieve.data.DocType
 import com.mideyy7.retrieve.data.Weeks
+import com.mideyy7.retrieve.search.MatchTime
 import com.mideyy7.retrieve.search.MatchedBy
 import com.mideyy7.retrieve.search.SearchResult
 import com.mideyy7.retrieve.search.Snippets
@@ -72,11 +73,11 @@ fun BestMatchCard(result: SearchResult, terms: Set<String>, actions: ResultActio
     ) {
         BoxWithConstraints(Modifier.padding(16.dp)) {
             val wide = maxWidth > 600.dp
-            val preview = @Composable { m: Modifier -> Preview(result, m, large = true) }
+            val preview = @Composable { m: Modifier -> Preview(result, terms, m, large = true) }
             val text = @Composable { m: Modifier ->
                 Column(m, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Best match", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-                    Breadcrumb(result, actions.onFilter)
+                    Breadcrumb(result, terms, actions.onFilter)
                     Text(highlighted(snippet.text, snippet.highlights), style = MaterialTheme.typography.bodyLarge)
                     Footer(result, actions)
                 }
@@ -108,9 +109,9 @@ fun ResultRow(result: SearchResult, terms: Set<String>, actions: ResultActions) 
         modifier = Modifier.fillMaxWidth(),
     ) {
         Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            Preview(result, Modifier.width(120.dp), large = false)
+            Preview(result, terms, Modifier.width(120.dp), large = false)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Breadcrumb(result, actions.onFilter)
+                Breadcrumb(result, terms, actions.onFilter)
                 Text(
                     highlighted(snippet.text, snippet.highlights),
                     style = MaterialTheme.typography.bodyMedium,
@@ -124,10 +125,11 @@ fun ResultRow(result: SearchResult, terms: Set<String>, actions: ResultActions) 
 }
 
 @Composable
-private fun Preview(result: SearchResult, modifier: Modifier, large: Boolean) {
+private fun Preview(result: SearchResult, terms: Set<String>, modifier: Modifier, large: Boolean) {
     val c = result.hit.chunk
-    if (c.startMs != null) {
-        RecordingTile(c.module, c.startMs, modifier, large)
+    val at = remember(c, terms) { MatchTime.of(c, terms) }
+    if (at != null) {
+        RecordingTile(c.module, at, modifier, large)
     } else {
         SlideImage(
             c.docId, c.page ?: 1,
@@ -162,7 +164,7 @@ private fun RecordingTile(module: String, startMs: Long, modifier: Modifier, lar
 /** `[COMP26120] Week 6 › slide 14`. Module and week are tappable and narrow the query to them. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Breadcrumb(result: SearchResult, onFilter: (key: String, value: String) -> Unit) {
+private fun Breadcrumb(result: SearchResult, terms: Set<String>, onFilter: (key: String, value: String) -> Unit) {
     val c = result.hit.chunk
     val crumb = MaterialTheme.typography.titleSmall
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), itemVerticalAlignment = Alignment.CenterVertically) {
@@ -181,7 +183,7 @@ private fun Breadcrumb(result: SearchResult, onFilter: (key: String, value: Stri
             },
         )
         Text("›", style = crumb, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(locationLabel(result.hit.docType, c.page, c.startMs), style = crumb)
+        Text(locationLabel(result.hit.docType, c.page, remember(c, terms) { MatchTime.of(c, terms) }), style = crumb)
     }
 }
 

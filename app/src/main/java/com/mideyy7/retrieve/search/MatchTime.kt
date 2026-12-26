@@ -13,10 +13,12 @@ object MatchTime {
      * most of them come together. Falls back to the start of the chunk when it has no word times, or
      * was found by meaning and shares no words with the query. Null if it isn't from a recording.
      */
-    fun of(chunk: Chunk, query: String): Long? {
+    fun of(chunk: Chunk, query: String): Long? = of(chunk, Snippets.queryTerms(query))
+
+    /** As above, for a query already split into its [terms]. */
+    fun of(chunk: Chunk, terms: Set<String>): Long? {
         val start = chunk.startMs ?: return null
         val words = chunk.words() ?: return start
-        val terms = Snippets.queryTerms(query)
         val matches = words.map { w -> WORD.findAll(w.text.lowercase()).map { it.value }.filter { it in terms }.toSet() }
         val best = matches.indices.filter { matches[it].isNotEmpty() }
             .maxByOrNull { i -> matches.subList(i, minOf(i + NEARBY_WORDS, matches.size)).flatten().toSet().size }

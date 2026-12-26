@@ -72,6 +72,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.mideyy7.retrieve.R
 import com.mideyy7.retrieve.search.IndexState
+import com.mideyy7.retrieve.search.MatchTime
 import com.mideyy7.retrieve.search.SearchResult
 import com.mideyy7.retrieve.search.Snippets
 import com.mideyy7.retrieve.ui.components.citation
@@ -121,7 +122,7 @@ fun SearchScreen(
             onCopy = { r ->
                 vm.commit()
                 val c = r.hit.chunk
-                if (copyText(context, "Citation", citation(c.module, c.week, r.hit.docName, r.hit.docType, c.page, c.startMs))) {
+                if (copyText(context, "Citation", citation(c.module, c.week, r.hit.docName, r.hit.docType, c.page, MatchTime.of(c, query)))) {
                     scope.launch { snackbar.showSnackbar("Copied where this is") }
                 }
             },
