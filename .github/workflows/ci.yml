@@ -43,6 +43,9 @@ jobs:
     name: C++ search engine
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    env: # the compiler the NDK uses; the engine's warning flags need it
+      CC: clang
+      CXX: clang++
     steps:
       - uses: actions/checkout@v7
       - run: cmake -S native -B native/build && cmake --build native/build -j4
