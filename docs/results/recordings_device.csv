@@ -1,0 +1,2 @@
+date,git_commit,device,android,recording,audio_s,transcribe_s,times_real_time,peak_pss_mb,jump_median_ms,jump_max_ms,first_caption_s,lead_min_s,lead_median_s,script
+2026-12-26,b89b311,SM-T505N,12,gettysburg.ogg,157.859,102.498,1.540117855958165,293,174,293,18.763,-7.957,16.085,scripts/recording_bench.sh
