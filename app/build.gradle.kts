@@ -95,6 +95,8 @@ android {
     sourceSets.getByName("debug").assets.directories.add("$projectDir/schemas")
     // Query sets for on-device checks (ParityDumpTest), shared with the desktop scripts.
     sourceSets.getByName("androidTest").assets.directories.add("$rootDir/bench")
+    // The sample app's public domain recording, for RecordingEndToEndTest.
+    sourceSets.getByName("androidTest").assets.directories.add("$rootDir/recite-sample/src/main/assets")
 }
 
 dependencies {
