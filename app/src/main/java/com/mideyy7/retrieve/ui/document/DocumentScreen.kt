@@ -153,7 +153,7 @@ fun DocumentContent(
                 Text("${doc.module} › ${Weeks.label(doc.week)} › ${doc.type.label()}", style = MaterialTheme.typography.titleSmall)
                 DocumentStatus(row, onRetry = onRetry)
                 val details = buildList {
-                    pages?.let { add("${it.size} page${if (it.size == 1) "" else "s"}") }
+                    if (doc.type != DocType.AUDIO) pages?.let { add("${it.size} page${if (it.size == 1) "" else "s"}") }
                     if (ocrPages > 0) add("$ocrPages read with OCR")
                     add("imported ${DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(doc.importedAt))}")
                 }
