@@ -254,6 +254,9 @@ abstract class TranscriptDao {
     @Query("SELECT startMs FROM transcript_windows WHERE docId = :docId")
     abstract suspend fun doneWindows(docId: Long): List<Long>
 
+    @Query("SELECT COUNT(*) FROM transcript_windows WHERE docId = :docId")
+    abstract fun observeWindowCount(docId: Long): Flow<Int>
+
     @Query("DELETE FROM transcript_windows WHERE docId = :docId")
     abstract suspend fun clearWindows(docId: Long)
 

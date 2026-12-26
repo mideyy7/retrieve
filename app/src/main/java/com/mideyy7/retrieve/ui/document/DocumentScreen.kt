@@ -16,6 +16,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -106,7 +107,7 @@ fun DocumentScreen(
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
         doc?.let { d ->
-            DocumentContent(d, pages, onRetry = vm::retry, onOpenPage = { p -> onOpenPage(d.id, p.page, p.startMs) }, modifier = Modifier.padding(padding))
+            DocumentContent(d, pages, onRetry = vm::retry, onOpenPage = { p -> onOpenPage(d.id, p.page, p.startMs) }, onListen = { onOpenPage(d.id, null, null) }, modifier = Modifier.padding(padding))
         }
     }
 
@@ -141,6 +142,7 @@ fun DocumentContent(
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
     onOpenPage: (PageRow) -> Unit = {},
+    onListen: () -> Unit = {},
 ) {
     val chunkCount = pages?.sumOf { it.parts } ?: 0
     val ocrPages = pages?.count { it.ocr } ?: 0
@@ -156,6 +158,8 @@ fun DocumentContent(
                     add("imported ${DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(doc.importedAt))}")
                 }
                 Text(details.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                // Works before a single word is transcribed: captions fill in while it plays.
+                if (doc.audioUri != null) Button(onClick = onListen) { Text("Listen") }
                 HorizontalDivider(Modifier.padding(top = 8.dp))
             }
         }

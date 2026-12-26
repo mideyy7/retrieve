@@ -278,7 +278,7 @@ private fun StartContent(
             ) {
                 Text("Start with one week", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
                 Text(
-                    "Pick the PDFs for a week of lectures, or the captions file (.vtt) of a recording. They're read and indexed on your device.",
+                    "Pick the PDFs for a week of lectures, or a recording as audio or captions (.vtt). They're read and indexed on your device.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onPrimaryContainer,
                 )
