@@ -80,9 +80,10 @@ android {
         compose = true
     }
 
-    // The embedding model is memory-mapped from the APK, which needs it stored uncompressed.
+    // The embedding model is memory-mapped from the APK, which needs it stored uncompressed; the speech
+    // model is already packed as small as it gets.
     androidResources {
-        noCompress += "tflite"
+        noCompress += listOf("tflite", "bin")
     }
 
     testOptions {
@@ -98,6 +99,8 @@ android {
 
 dependencies {
     implementation(project(":recite-compose"))
+    implementation(project(":speech"))
+    implementation(libs.media3.exoplayer)
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)

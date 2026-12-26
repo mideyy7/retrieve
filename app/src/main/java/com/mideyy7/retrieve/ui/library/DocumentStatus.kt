@@ -11,6 +11,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.mideyy7.retrieve.data.DocStatus
+import com.mideyy7.retrieve.data.DocType
 
 /** One document's indexing state in words, with progress while indexing and Retry when it failed. */
 @Composable
@@ -25,7 +26,7 @@ fun DocumentStatus(row: DocumentRow, onRetry: () -> Unit, modifier: Modifier = M
             DocStatus.INDEXING -> {
                 val p = row.progress
                 if (p != null && p.total > 0) {
-                    Text("Reading page ${p.done} of ${p.total}", style = small, color = muted)
+                    Text(if (d.type == DocType.AUDIO) "Transcribing, ${p.done * 100 / p.total}%" else "Reading page ${p.done} of ${p.total}", style = small, color = muted)
                     LinearProgressIndicator(progress = { p.done.toFloat() / p.total }, modifier = Modifier.fillMaxWidth())
                 } else {
                     Text("Indexing", style = small, color = muted)

@@ -24,8 +24,11 @@ interface DocumentDao {
     @Query("UPDATE documents SET status = :status, error = :error WHERE id = :id")
     suspend fun setStatus(id: Long, status: DocStatus, error: String? = null)
 
-    /** Points a document at a newly granted URI for the same file (see ImportRepository.import). */
-    @Query("UPDATE documents SET sourceUri = :uri WHERE id = :id")
+    /**
+     * Points a document at a newly granted URI for the same file (see ImportRepository.import). For
+     * imported audio that file is also what is played; audio added to captions is a different file.
+     */
+    @Query("UPDATE documents SET audioUri = CASE WHEN audioUri = sourceUri THEN :uri ELSE audioUri END, sourceUri = :uri WHERE id = :id")
     suspend fun setSourceUri(id: Long, uri: String)
 
     @Query("UPDATE documents SET audioUri = :uri WHERE id = :id")

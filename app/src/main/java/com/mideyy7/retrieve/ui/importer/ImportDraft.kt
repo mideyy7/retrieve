@@ -3,6 +3,7 @@ package com.mideyy7.retrieve.ui.importer
 import com.mideyy7.retrieve.data.DocType
 import com.mideyy7.retrieve.data.ModuleCodes
 import com.mideyy7.retrieve.data.Weeks
+import com.mideyy7.retrieve.ingest.FileKinds
 import com.mideyy7.retrieve.ingest.FilenameTags
 import kotlinx.serialization.Serializable
 
@@ -59,5 +60,6 @@ fun ImportDraft.check(row: DraftRow): RowCheck {
 /** Week input: digits only, at most two. */
 fun cleanWeek(text: String) = text.filter(Char::isDigit).take(2)
 
-/** Caption files (.vtt) are lecture recordings; everything else picked is a PDF, defaulting to slides. */
-fun typeForFile(name: String): DocType = if (name.endsWith(".vtt", ignoreCase = true)) DocType.AUDIO else DocType.SLIDES
+/** Audio and caption files (.vtt) are lecture recordings; everything else picked is a PDF, defaulting to slides. */
+fun typeForFile(name: String): DocType =
+    if (FileKinds.isCaptions(name) || FileKinds.isAudio(name)) DocType.AUDIO else DocType.SLIDES

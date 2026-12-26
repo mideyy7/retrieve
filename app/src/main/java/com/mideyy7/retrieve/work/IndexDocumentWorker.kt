@@ -2,21 +2,27 @@ package com.mideyy7.retrieve.work
 
 import android.content.Context
 import android.net.Uri
+import android.os.SystemClock
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import com.mideyy7.retrieve.data.DocStatus
+import com.mideyy7.retrieve.data.DocType
 import com.mideyy7.retrieve.data.Document
 import com.mideyy7.retrieve.data.RetrieveDatabase
+import com.mideyy7.retrieve.ingest.AudioSource
 import com.mideyy7.retrieve.ingest.DocumentIndexer
 import com.mideyy7.retrieve.ingest.IndexOutcome
 import com.mideyy7.retrieve.ingest.MlKitPageOcr
 import com.mideyy7.retrieve.ingest.OpenedPdf
 import com.mideyy7.retrieve.ingest.PdfBoxTextSource
 import com.mideyy7.retrieve.ingest.PermanentImportError
+import com.mideyy7.retrieve.ingest.RecordingTranscriber
 import com.mideyy7.retrieve.retrieveApp
+import com.mideyy7.retrieve.speech.AudioFile
 import com.tom_roush.pdfbox.pdmodel.encryption.InvalidPasswordException
 import java.io.FileNotFoundException
+import java.io.IOException
 import kotlin.coroutines.cancellation.CancellationException
 
 /**
@@ -34,9 +40,19 @@ class IndexDocumentWorker(context: Context, params: WorkerParameters) : Coroutin
         if (docId < 0) return Result.failure()
 
         val db = RetrieveDatabase.get(applicationContext)
-        val name = db.documents().byId(docId)?.name ?: "file"
-        goForeground(name, 0, 0)
+        val doc = db.documents().byId(docId) ?: return Result.success()
+        val name = doc.name
+        goForeground(name, 0, 0, recording = doc.type == DocType.AUDIO)
         var lastShown = 0L
+        suspend fun show(done: Int, total: Int, recording: Boolean) {
+            setProgress(workDataOf(KEY_DONE to done, KEY_TOTAL to total))
+            // Update the notification at most twice a second; Android rate-limits it anyway.
+            val now = SystemClock.elapsedRealtime()
+            if (now - lastShown > 500 || done == total) {
+                lastShown = now
+                goForeground(name, done, total, recording)
+            }
+        }
         val indexer = DocumentIndexer(
             db,
             openPdf = { doc -> openPdf(applicationContext, doc) },
@@ -44,14 +60,14 @@ class IndexDocumentWorker(context: Context, params: WorkerParameters) : Coroutin
         )
 
         return try {
-            val outcome = indexer.index(docId) { done, total ->
-                setProgress(workDataOf(KEY_DONE to done, KEY_TOTAL to total))
-                // Update the notification at most twice a second; Android rate-limits it anyway.
-                val now = android.os.SystemClock.elapsedRealtime()
-                if (now - lastShown > 500 || done == total) {
-                    lastShown = now
-                    goForeground(name, done, total)
-                }
+            val hasAudio = doc.type == DocType.AUDIO && doc.audioUri != null
+            var outcome: IndexOutcome? = null
+            // Captions are indexed first even if they have audio: they are ready at once.
+            if (!hasAudio || (doc.isCaptions && doc.status != DocStatus.READY)) {
+                outcome = indexer.index(docId) { done, total -> show(done, total, recording = false) }
+            }
+            if (hasAudio && outcome !is IndexOutcome.Failed) {
+                outcome = transcribe(docId) { done, total -> show(done, total, recording = true) }
             }
             when (outcome) {
                 is IndexOutcome.Indexed -> {
@@ -63,14 +79,17 @@ class IndexDocumentWorker(context: Context, params: WorkerParameters) : Coroutin
                         workDataOf(KEY_PAGES to outcome.pages, KEY_OCR_PAGES to outcome.ocrPages, KEY_CHUNKS to outcome.chunks),
                     )
                 }
-                IndexOutcome.DocumentGone -> Result.success()
+                null, IndexOutcome.DocumentGone -> Result.success()
                 is IndexOutcome.Failed -> Result.failure(workDataOf(KEY_ERROR to outcome.reason))
             }
         } catch (e: CancellationException) {
             throw e // WorkManager stopped us; it will reschedule, and indexing is idempotent.
         } catch (e: Exception) {
             if (runAttemptCount + 1 >= MAX_ATTEMPTS) {
-                db.documents().setStatus(docId, DocStatus.FAILED, e.message ?: e.javaClass.simpleName)
+                // Captions already in the library stay usable if only their audio failed.
+                if (db.documents().byId(docId)?.status != DocStatus.READY) {
+                    db.documents().setStatus(docId, DocStatus.FAILED, e.message ?: e.javaClass.simpleName)
+                }
                 Result.failure(workDataOf(KEY_ERROR to e.message))
             } else {
                 Result.retry()
@@ -78,9 +97,39 @@ class IndexDocumentWorker(context: Context, params: WorkerParameters) : Coroutin
         }
     }
 
-    private suspend fun goForeground(name: String, done: Int, total: Int) {
+    private suspend fun transcribe(docId: Long, onProgress: suspend (Int, Int) -> Unit): IndexOutcome {
+        val app = applicationContext.retrieveApp
+        var searchableAt = 0L
+        return try {
+            app.speech.use { model ->
+                RecordingTranscriber(
+                    app.database,
+                    openAudio = { openAudio(applicationContext, it) },
+                    transcribe = model::transcribe,
+                    positionOf = { app.playback[it] },
+                    onProgress = onProgress,
+                    onSection = {
+                        // Make the first section searchable at once and the rest in batches: each
+                        // rebuild reads the whole library, and competes with the speech model.
+                        val now = SystemClock.elapsedRealtime()
+                        if (searchableAt == 0L || now - searchableAt > SEARCHABLE_EVERY_MS) {
+                            searchableAt = now
+                            app.keywordIndex.rebuild()
+                            EmbedWorker.enqueue(applicationContext)
+                        }
+                    },
+                ).run(docId)
+            }
+        } catch (e: PermanentImportError) { // no speech model in this build
+            val doc = app.database.documents().byId(docId)
+            if (doc != null && !doc.isCaptions) app.database.documents().setStatus(docId, DocStatus.FAILED, e.message)
+            IndexOutcome.Failed(e.message ?: "transcription failed")
+        }
+    }
+
+    private suspend fun goForeground(name: String, done: Int, total: Int, recording: Boolean) {
         try {
-            setForeground(IndexingNotifications.foregroundInfo(applicationContext, name, done, total))
+            setForeground(IndexingNotifications.foregroundInfo(applicationContext, name, done, total, recording))
         } catch (e: IllegalStateException) {
             // Started while the app was in the background (Android 12+ forbids foreground services
             // then). The work still runs, within the ordinary worker time limit.
@@ -98,10 +147,10 @@ class IndexDocumentWorker(context: Context, params: WorkerParameters) : Coroutin
         const val KEY_CHUNKS = "chunks"
         const val KEY_ERROR = "error"
         private const val MAX_ATTEMPTS = 3
+        private const val SEARCHABLE_EVERY_MS = 30_000L
 
         fun uniqueName(docId: Long) = "index-doc-$docId"
 
-        /** Opens the text layer and the OCR renderer, mapping unrecoverable errors to [PermanentImportError]. */
         /** Reads a caption file as UTF-8, mapping unrecoverable errors to [PermanentImportError]. */
         fun readText(context: Context, doc: Document): String = try {
             context.contentResolver.openInputStream(Uri.parse(doc.sourceUri))?.use { it.readBytes().toString(Charsets.UTF_8) }
@@ -112,6 +161,22 @@ class IndexDocumentWorker(context: Context, params: WorkerParameters) : Coroutin
             throw PermanentImportError("Permission to read ${doc.name} was revoked", e)
         }
 
+        private fun openAudio(context: Context, doc: Document): AudioSource {
+            val file = try {
+                AudioFile(context, Uri.parse(doc.audioUri))
+            } catch (e: IOException) {
+                throw PermanentImportError("Can't read the audio of ${doc.name}: ${e.message}", e)
+            } catch (e: SecurityException) {
+                throw PermanentImportError("Permission to read ${doc.name} was revoked", e)
+            }
+            return object : AudioSource {
+                override val durationMs = file.durationMs
+                override fun read(startMs: Long, endMs: Long) = file.read(startMs, endMs)
+                override fun close() = file.close()
+            }
+        }
+
+        /** Opens the text layer and the OCR renderer, mapping unrecoverable errors to [PermanentImportError]. */
         fun openPdf(context: Context, doc: Document): OpenedPdf {
             val uri = Uri.parse(doc.sourceUri)
             val text = try {

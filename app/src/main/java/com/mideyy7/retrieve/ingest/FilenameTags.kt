@@ -18,3 +18,12 @@ object FilenameTagParser {
         return FilenameTags(module, week)
     }
 }
+
+/** What a picked file is, by its extension: Android often reports no useful type for these. */
+object FileKinds {
+    private val AUDIO = setOf("mp3", "m4a", "m4b", "mp4", "aac", "wav", "ogg", "oga", "opus", "flac", "amr", "3gp")
+
+    fun isCaptions(name: String) = name.endsWith(".vtt", ignoreCase = true)
+
+    fun isAudio(name: String) = name.substringAfterLast('.', "").lowercase() in AUDIO
+}

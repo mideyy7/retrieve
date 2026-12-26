@@ -18,12 +18,16 @@ object IndexingNotifications {
     private const val CHANNEL = "indexing"
     const val ID = 1001
 
-    fun foregroundInfo(context: Context, name: String, done: Int, total: Int): ForegroundInfo {
+    fun foregroundInfo(context: Context, name: String, done: Int, total: Int, recording: Boolean = false): ForegroundInfo {
         ensureChannel(context)
-        val text = if (total > 0) "Page $done of $total" else "Starting…"
+        val text = when {
+            total <= 0 -> "Starting…"
+            recording -> "${done * 100 / total}% transcribed"
+            else -> "Page $done of $total"
+        }
         val notification = NotificationCompat.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle("Indexing $name")
+            .setContentTitle(if (recording) "Transcribing $name" else "Indexing $name")
             .setContentText(text)
             .setProgress(total.coerceAtLeast(0), done.coerceAtMost(total.coerceAtLeast(0)), total <= 0)
             .setOngoing(true)
