@@ -60,7 +60,7 @@ class RecordingEndToEndTest {
 
             // A finished section can be searched already.
             val early = first.text.split(' ').map { w -> w.filter(Char::isLetter) }.first { it.length > 6 }
-            withTimeout(TIMEOUT) { while (search("$early type:audio") == null) delay(100) }
+            withTimeout(TIMEOUT) { while (search(id, "$early type:audio") == null) delay(100) }
 
             withTimeout(TIMEOUT) { while (app.database.documents().byId(id)!!.status == DocStatus.INDEXING) delay(200) }
             assertEquals(DocStatus.READY, app.database.documents().byId(id)!!.status)
@@ -69,8 +69,8 @@ class RecordingEndToEndTest {
             words.zipWithNext { a, b -> assertTrue("$a then $b", a.startMs <= b.startMs) }
 
             // The rebuild after the last section finishes a moment after READY.
-            withTimeout(TIMEOUT) { while (search("consecrate type:audio") == null) delay(100) }
-            val at = MatchTime.of(search("consecrate type:audio")!!, "consecrate")!!
+            withTimeout(TIMEOUT) { while (search(id, "consecrate type:audio") == null) delay(100) }
+            val at = MatchTime.of(search(id, "consecrate type:audio")!!, "consecrate")!!
             assertTrue("landed at $at", abs(at - CONSECRATE_AT) < 400)
             withContext(Dispatchers.Main) {
                 player.seekTo(at)
@@ -84,8 +84,10 @@ class RecordingEndToEndTest {
         }
     }
 
-    private suspend fun search(query: String) =
-        (SearchRepository(app.database, app.keywordIndex).search(query) as SearchOutcome.Results).results.firstOrNull()?.hit?.chunk
+    /** The best match in this test's own recording: the device may have others with the same words. */
+    private suspend fun search(id: Long, query: String) =
+        (SearchRepository(app.database, app.keywordIndex).search(query) as SearchOutcome.Results).results
+            .map { it.hit.chunk }.firstOrNull { it.docId == id }
 
     private companion object {
         const val SKIP_TO = 100_000L
