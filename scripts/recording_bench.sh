@@ -9,8 +9,11 @@
 # and close other apps. Never uninstalls the app. Prereq: scripts/install_speech_model.sh
 #
 # Usage: scripts/recording_bench.sh recording.ogg [more recordings]
+#
+# Every recording is transcribed twice, the second time while it plays. For a long one, where only
+# speed and memory matter, set LISTEN=false to skip the second.
 set -euo pipefail
-[[ $# -gt 0 ]] || { sed -n '2,12p' "$0"; exit 1; }
+[[ $# -gt 0 ]] || { sed -n '2,15p' "$0"; exit 1; }
 ADB="${ADB:-$HOME/Library/Android/sdk/platform-tools/adb}"
 APP=com.mideyy7.retrieve.debug
 TMP=/data/local/tmp/retrieve-recordings
@@ -25,7 +28,7 @@ fi
 for f in "$@"; do "$ADB" push -q "$f" "$TMP/"; done
 "$ADB" shell "chmod -R a+rX $TMP && run-as $APP cp -r $TMP/. files/recordings && rm -rf $TMP"
 
-out=$("$ADB" shell am instrument -w -r -e class com.mideyy7.retrieve.recordings.RecordingBenchTest -e recordingBench true \
+out=$("$ADB" shell am instrument -w -r -e class com.mideyy7.retrieve.recordings.RecordingBenchTest -e recordingBench true -e listen "${LISTEN:-true}" \
       "$APP.test/androidx.test.runner.AndroidJUnitRunner")
 grep -qE '^OK \(1 test' <<<"$out" || { echo "$out" | tail -30; exit 1; }
 
@@ -47,5 +50,5 @@ with open(out, "a", newline="") as f:
         r = json.loads(line)
         w.writerow({**r, "date": datetime.date.today().isoformat(), "git_commit": commit, "script": "scripts/recording_bench.sh"})
         print(f"{r['recording']}: {r['times_real_time']:.1f}x real time, jump {r['jump_median_ms']} ms, "
-              f"captions at least {r.get('lead_min_s', 0):.1f} s ahead, {r['peak_pss_mb']} MB")
+              f"{r['peak_pss_mb']} MB" + (f", captions at worst {r['lead_min_s']:+.1f} s from playback" if "lead_min_s" in r else ""))
 EOF

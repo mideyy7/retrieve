@@ -38,6 +38,7 @@ class RecordingBenchTest {
     @Test
     fun measure(): Unit = runBlocking {
         assumeTrue(InstrumentationRegistry.getArguments().getString("recordingBench") == "true")
+        val listen = InstrumentationRegistry.getArguments().getString("listen") != "false"
         val out = File(dir, "results.jsonl").apply { delete() }
         for (audio in dir.listFiles { f -> f.extension in listOf("ogg", "opus", "mp3", "m4a", "wav") }!!.sorted()) {
             val lengthMs = MediaMetadataRetriever().run {
@@ -47,7 +48,7 @@ class RecordingBenchTest {
             val row = JSONObject().put("device", Build.MODEL).put("android", Build.VERSION.RELEASE)
                 .put("recording", audio.name).put("audio_s", lengthMs / 1000.0)
             transcribe(audio, row, lengthMs)
-            listenWhileTranscribing(audio, row)
+            if (listen) listenWhileTranscribing(audio, row)
             out.appendText("$row\n")
         }
     }
