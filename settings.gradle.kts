@@ -19,4 +19,4 @@ include(":app")
 include(":gemma_pack")
 
 // Recite: the open-source synced-transcript library. It knows nothing about Retrieve.
-include(":recite-core", ":recite-media3")
+include(":recite-core", ":recite-media3", ":recite-compose")
