@@ -21,6 +21,7 @@ class EmbedWorker(context: Context, params: WorkerParameters) : CoroutineWorker(
 
     override suspend fun doWork(): Result {
         val app = applicationContext.retrieveApp
+        if (!TextEmbedder.isAvailable(app)) return Result.success()
         val dao = app.database.chunks()
         return try {
             val total = dao.countMissingEmbeddings()

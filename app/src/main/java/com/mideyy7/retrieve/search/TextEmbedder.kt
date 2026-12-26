@@ -71,6 +71,9 @@ class TextEmbedder private constructor(
     }
 
     companion object {
+        /** False in a build made without the model file (see ml/tools/install_app_model.py). */
+        fun isAvailable(context: Context): Boolean = context.assets.list(DIR).orEmpty().contains("model.tflite")
+
         const val DIR = "embedding"
 
         /** A model directory on disk with model.tflite, vocab.txt and model.json (used by benchmarks). */

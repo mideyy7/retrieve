@@ -37,6 +37,8 @@ class RetrieveApp : Application() {
      * missing and load the semantic index.
      */
     suspend fun prepareSemanticSearch() {
+        // The model isn't in Git, so a fresh clone may not have it: search by keyword only.
+        if (!TextEmbedder.isAvailable(this)) return
         val prefs = getSharedPreferences("embedding", MODE_PRIVATE)
         val current = embedder.info.sha256
         if (prefs.getString("model_sha256", null) != current) {
