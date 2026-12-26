@@ -20,6 +20,8 @@ androidxTestJunit = "1.3.0"
 androidxTestRunner = "1.7.0"
 litertlm = "0.19.1"
 litert = "2.3.2"
+media3 = "1.11.2"
+mavenPublish = "0.37.0"
 
 [libraries]
 androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "coreKtx" }
@@ -54,10 +56,18 @@ androidx-test-runner = { module = "androidx.test:runner", version.ref = "android
 play-ai-delivery = { module = "com.google.android.play:ai-delivery", version = "0.2.0-beta01" }
 litertlm-android = { module = "com.google.ai.edge.litertlm:litertlm-android", version.ref = "litertlm" }
 litert = { module = "com.google.ai.edge.litert:litert", version.ref = "litert" }
+media3-common = { module = "androidx.media3:media3-common", version.ref = "media3" }
+media3-exoplayer = { module = "androidx.media3:media3-exoplayer", version.ref = "media3" }
+media3-test-utils-robolectric = { module = "androidx.media3:media3-test-utils-robolectric", version.ref = "media3" }
+coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "coroutines" }
+compose-foundation = { module = "androidx.compose.foundation:foundation" }
 litert-gpu = { module = "com.google.ai.edge.litert:litert-gpu", version.ref = "litert" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
+android-library = { id = "com.android.library", version.ref = "agp" }
+kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
+maven-publish = { id = "com.vanniktech.maven.publish", version.ref = "mavenPublish" }
 android-ai-pack = { id = "com.android.ai-pack", version.ref = "agp" }
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
 kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
