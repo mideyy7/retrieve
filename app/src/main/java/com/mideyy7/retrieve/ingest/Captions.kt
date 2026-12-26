@@ -1,10 +1,13 @@
 package com.mideyy7.retrieve.ingest
 
-/** One timed piece of a lecture transcript (a caption cue, or later a Whisper segment). */
+import com.mideyy7.retrieve.data.WordTimes
+import io.github.mideyy7.recite.Word
+
+/** One timed piece of a lecture transcript (a caption cue). */
 data class Cue(val startMs: Long, val endMs: Long, val text: String)
 
-/** A search chunk of a recording: ~30 s of speech starting at [startMs]. */
-data class TimedChunk(val startMs: Long, val endMs: Long, val text: String)
+/** A search chunk of a recording: ~30 s of speech starting at [startMs], with estimated [words] times. */
+data class TimedChunk(val startMs: Long, val endMs: Long, val text: String, val words: List<Word> = emptyList())
 
 /**
  * WebVTT parser for lecture captions exported by the university video portal (spec §5.6).
@@ -81,23 +84,26 @@ object TimedChunker {
         var start = -1L
         var end = -1L
         val text = StringBuilder()
+        var words = ArrayList<Word>()
         fun close() {
-            if (start >= 0 && text.isNotBlank()) chunks.add(TimedChunk(start, end, text.toString()))
+            if (start >= 0 && text.isNotBlank()) chunks.add(TimedChunk(start, end, text.toString(), words))
             start = -1L
             text.setLength(0)
+            words = ArrayList()
         }
         for (cue in cues.sortedBy { it.startMs }) {
             if (start < 0) start = cue.startMs
             if (text.isNotEmpty()) text.append(' ')
             text.append(cue.text)
+            words += WordTimes.estimate(cue.text, cue.startMs, maxOf(cue.startMs, cue.endMs))
             end = maxOf(end, cue.endMs)
             if (end - start >= targetMs) close()
         }
         if (start >= 0 && text.isNotBlank()) {
-            val tail = TimedChunk(start, end, text.toString())
+            val tail = TimedChunk(start, end, text.toString(), words)
             if (chunks.isNotEmpty() && tail.endMs - tail.startMs < minTailMs) {
                 val last = chunks.removeAt(chunks.size - 1)
-                chunks.add(TimedChunk(last.startMs, tail.endMs, last.text + " " + tail.text))
+                chunks.add(TimedChunk(last.startMs, tail.endMs, last.text + " " + tail.text, last.words + tail.words))
             } else {
                 chunks.add(tail)
             }

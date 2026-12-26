@@ -59,8 +59,8 @@ class KeywordIndexStore(context: Context, private val db: RetrieveDatabase) {
         withContext(Dispatchers.IO) {
             try {
                 val start = SystemClock.elapsedRealtime()
-                val types = db.documents().allReady().associate { it.id to it.type }
-                val chunks = db.chunks().allReady()
+                val types = db.documents().searchable().associate { it.id to it.type }
+                val chunks = db.chunks().searchable()
                 KeywordIndex.build(file, chunks) { types[it.docId] ?: DocType.PDF }
                 val buildMs = SystemClock.elapsedRealtime() - start
                 val opened = KeywordIndex.open(file)

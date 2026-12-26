@@ -13,6 +13,7 @@ import com.mideyy7.retrieve.data.DocStatus
 import com.mideyy7.retrieve.data.DocType
 import com.mideyy7.retrieve.data.Document
 import com.mideyy7.retrieve.data.RetrieveDatabase
+import com.mideyy7.retrieve.speech.AudioFile
 import com.mideyy7.retrieve.work.IndexDocumentWorker
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -61,6 +62,7 @@ class ImportRepository(
                 Document(
                     sha256 = sha, name = name, module = module.trim().uppercase(), week = week, type = type,
                     sourceUri = uri.toString(), importedAt = clock(),
+                    audioUri = uri.toString().takeIf { type == DocType.AUDIO && !FileKinds.isCaptions(name) },
                 ),
             )
             if (newId != -1L) {
@@ -78,7 +80,21 @@ class ImportRepository(
             }
         }
 
-    fun enqueueIndexing(docId: Long) {
+    /**
+     * Adds the recording's audio to imported captions, so it can be played and its word times
+     * measured. The captions stay readable and searchable while that happens in the background.
+     */
+    suspend fun addAudio(docId: Long, uri: Uri) = withContext(Dispatchers.IO) {
+        runCatching {
+            context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        AudioFile(context, uri).close() // throws now, with a reason, if it can't be read
+        db.transcripts().clearWindows(docId) // heard in some earlier audio
+        db.documents().setAudioUri(docId, uri.toString())
+        enqueueIndexing(docId, ExistingWorkPolicy.REPLACE)
+    }
+
+    fun enqueueIndexing(docId: Long, whenQueued: ExistingWorkPolicy = ExistingWorkPolicy.KEEP) {
         val request = OneTimeWorkRequestBuilder<IndexDocumentWorker>()
             .setInputData(workDataOf(IndexDocumentWorker.KEY_DOC_ID to docId))
             .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 10, TimeUnit.SECONDS)
@@ -86,7 +102,7 @@ class ImportRepository(
             .addTag(docTag(docId)) // WorkInfo doesn't expose input data, so the UI finds the doc by tag
             .build()
         // KEEP: if this document is already queued or running, don't start a second copy.
-        workManager.enqueueUniqueWork(IndexDocumentWorker.uniqueName(docId), ExistingWorkPolicy.KEEP, request)
+        workManager.enqueueUniqueWork(IndexDocumentWorker.uniqueName(docId), whenQueued, request)
     }
 
     companion object {

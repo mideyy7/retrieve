@@ -60,6 +60,35 @@ class MigrationTest {
         }
     }
 
+    @Test
+    fun v3ToV4KeepsRecordingsAndLeavesTheirWordTimesToBeFilledIn() {
+        helper.createDatabase(DB, 3).use { db ->
+            db.execSQL(
+                "INSERT INTO documents (id, sha256, name, module, week, type, status, sourceUri, importedAt, error) " +
+                    "VALUES (1, 'abc', 'w4.vtt', 'COMP26120', 4, 'AUDIO', 'READY', 'content://x', 0, NULL)",
+            )
+            db.execSQL(
+                "INSERT INTO chunks (id, stableKey, docId, module, week, page, startMs, text, ocr, embedding) " +
+                    "VALUES (1, 'abc:t5000', 1, 'COMP26120', 4, NULL, 5000, 'Raft log matching', 0, x'0102')",
+            )
+        }
+
+        helper.runMigrationsAndValidate(DB, 4, true).use { db ->
+            db.query("SELECT c.text, c.embedding, c.wordTimes, c.wordTimesEstimated, d.audioUri FROM chunks c JOIN documents d ON d.id = c.docId").use { c ->
+                c.moveToFirst()
+                assertEquals("Raft log matching", c.getString(0))
+                assertEquals(2, c.getBlob(1).size)
+                assertEquals(true, c.isNull(2))
+                assertEquals(0, c.getInt(3))
+                assertEquals(true, c.isNull(4))
+            }
+            db.query("SELECT COUNT(*) FROM transcript_windows").use { c ->
+                c.moveToFirst()
+                assertEquals(0, c.getInt(0))
+            }
+        }
+    }
+
     private companion object {
         const val DB = "migration-test.db"
     }

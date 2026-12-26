@@ -6,6 +6,7 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Upsert
+import io.github.mideyy7.recite.Word
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -23,12 +24,25 @@ interface DocumentDao {
     @Query("UPDATE documents SET status = :status, error = :error WHERE id = :id")
     suspend fun setStatus(id: Long, status: DocStatus, error: String? = null)
 
-    /** Points a document at a newly granted URI for the same file (see ImportRepository.import). */
-    @Query("UPDATE documents SET sourceUri = :uri WHERE id = :id")
+    /**
+     * Points a document at a newly granted URI for the same file (see ImportRepository.import). For
+     * imported audio that file is also what is played; audio added to captions is a different file.
+     */
+    @Query("UPDATE documents SET audioUri = CASE WHEN audioUri = sourceUri THEN :uri ELSE audioUri END, sourceUri = :uri WHERE id = :id")
     suspend fun setSourceUri(id: Long, uri: String)
+
+    @Query("UPDATE documents SET audioUri = :uri WHERE id = :id")
+    suspend fun setAudioUri(id: Long, uri: String)
 
     @Query("SELECT * FROM documents WHERE status = 'READY'")
     suspend fun allReady(): List<Document>
+
+    /** Documents whose chunks can be searched; see [ChunkDao.searchable]. */
+    @Query("SELECT * FROM documents WHERE status = 'READY' OR type = 'AUDIO'")
+    suspend fun searchable(): List<Document>
+
+    @Query("SELECT DISTINCT d.* FROM documents d JOIN chunks c ON c.docId = d.id WHERE d.type = 'AUDIO' AND c.wordTimes IS NULL")
+    suspend fun withoutWordTimes(): List<Document>
 
     @Query("SELECT id FROM documents ORDER BY id")
     suspend fun allIds(): List<Long>
@@ -181,12 +195,12 @@ interface ChunkDao {
     @Query(
         """
         SELECT c.id, c.text FROM chunks c JOIN documents d ON d.id = c.docId
-        WHERE d.status = 'READY' AND c.embedding IS NULL ORDER BY c.id LIMIT :limit
+        WHERE (d.status = 'READY' OR d.type = 'AUDIO') AND c.embedding IS NULL ORDER BY c.id LIMIT :limit
         """,
     )
     suspend fun missingEmbeddings(limit: Int): List<ChunkText>
 
-    @Query("SELECT COUNT(*) FROM chunks c JOIN documents d ON d.id = c.docId WHERE d.status = 'READY' AND c.embedding IS NULL")
+    @Query("SELECT COUNT(*) FROM chunks c JOIN documents d ON d.id = c.docId WHERE (d.status = 'READY' OR d.type = 'AUDIO') AND c.embedding IS NULL")
     suspend fun countMissingEmbeddings(): Int
 
     @Query("UPDATE chunks SET embedding = :embedding WHERE id = :id")
@@ -199,7 +213,7 @@ interface ChunkDao {
     @Query(
         """
         SELECT c.stableKey, c.embedding FROM chunks c JOIN documents d ON d.id = c.docId
-        WHERE d.status = 'READY' AND c.embedding IS NOT NULL ORDER BY c.stableKey
+        WHERE (d.status = 'READY' OR d.type = 'AUDIO') AND c.embedding IS NOT NULL ORDER BY c.stableKey
         """,
     )
     suspend fun allEmbeddings(): List<ChunkEmbedding>
@@ -212,6 +226,84 @@ interface ChunkDao {
         """,
     )
     suspend fun allReady(): List<Chunk>
+
+    /**
+     * Everything search may return: finished documents, and the finished sections of a recording
+     * that is still being transcribed. (Other types only ever get chunks when they are finished.)
+     */
+    @Query(
+        """
+        SELECT c.* FROM chunks c JOIN documents d ON d.id = c.docId
+        WHERE d.status = 'READY' OR d.type = 'AUDIO' ORDER BY c.stableKey
+        """,
+    )
+    suspend fun searchable(): List<Chunk>
+
+    @Query("UPDATE chunks SET wordTimes = :wordTimes, wordTimesEstimated = :estimated WHERE id = :id")
+    suspend fun setWordTimes(id: Long, wordTimes: ByteArray, estimated: Boolean)
+}
+
+@Dao
+abstract class TranscriptDao {
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    protected abstract suspend fun insertWindow(window: TranscriptWindow)
+
+    @Query("SELECT * FROM transcript_windows WHERE docId = :docId ORDER BY startMs")
+    abstract suspend fun windows(docId: Long): List<TranscriptWindow>
+
+    @Query("SELECT startMs FROM transcript_windows WHERE docId = :docId")
+    abstract suspend fun doneWindows(docId: Long): List<Long>
+
+    @Query("SELECT COUNT(*) FROM transcript_windows WHERE docId = :docId")
+    abstract fun observeWindowCount(docId: Long): Flow<Int>
+
+    @Query("DELETE FROM transcript_windows WHERE docId = :docId")
+    abstract suspend fun clearWindows(docId: Long)
+
+    @Query("SELECT * FROM documents WHERE id = :docId")
+    protected abstract suspend fun document(docId: Long): Document?
+
+    @Query("SELECT * FROM chunks WHERE stableKey = :stableKey")
+    protected abstract suspend fun chunk(stableKey: String): Chunk?
+
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    protected abstract suspend fun insertChunk(chunk: Chunk)
+
+    @Query("DELETE FROM chunks WHERE id = :id")
+    protected abstract suspend fun deleteChunk(id: Long)
+
+    @Query("UPDATE chunks SET text = :text, wordTimes = :wordTimes, wordTimesEstimated = 0, embedding = :embedding WHERE id = :id")
+    protected abstract suspend fun updateChunk(id: Long, text: String, wordTimes: ByteArray, embedding: ByteArray?)
+
+    /**
+     * Records a finished window and, in the same transaction, the [sections] it completes or
+     * changes. A section maps its start time to its words. A word on a boundary can move when the
+     * neighbouring window arrives, so existing sections are updated; their embedding is kept unless
+     * the text changed. Returns false if the document has been deleted.
+     */
+    @Transaction
+    open suspend fun commitWindow(window: TranscriptWindow, sections: Map<Long, List<Word>>): Boolean {
+        val doc = document(window.docId) ?: return false
+        insertWindow(window)
+        for ((startMs, words) in sections) {
+            val key = StableKeys.audio(doc.sha256, startMs)
+            val old = chunk(key)
+            val text = WordTimes.textOf(words)
+            val times = WordTimes.encode(words)
+            when {
+                old == null && words.isEmpty() -> Unit
+                old == null -> insertChunk(
+                    Chunk(
+                        stableKey = key, docId = doc.id, module = doc.module, week = doc.week, page = null,
+                        startMs = startMs, text = text, wordTimes = times,
+                    ),
+                )
+                words.isEmpty() -> deleteChunk(old.id)
+                else -> updateChunk(old.id, text, times, old.embedding.takeIf { old.text == text })
+            }
+        }
+        return true
+    }
 }
 
 @Dao

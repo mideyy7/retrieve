@@ -1,10 +1,10 @@
 # Retrieve
 
-**On-device lecture search for Android.** Retrieve makes lecture slides, PDFs and recording captions
+**On-device lecture search for Android.** Retrieve makes lecture slides, PDFs and recordings
 searchable on the phone, so a student can type what they remember and land on the right slide or the
-right minute of a recording. Nothing leaves the device: the release app has no internet permission at all.
+exact word in a recording. Nothing leaves the device: the release app has no internet permission at all.
 
-**Stack:** Kotlin · Jetpack Compose · C++17 (JNI) · PyTorch · LiteRT · Gemma 3 1B · ML Kit · Room · WorkManager
+**Stack:** Kotlin · Jetpack Compose · C++17 (JNI) · PyTorch · LiteRT · Whisper · Media3 · Gemma 3 1B · ML Kit · Room · WorkManager
 
 [Website](https://retrieve-cs9.pages.dev) · [Privacy policy](https://retrieve-cs9.pages.dev/privacy) · Google Play (closed testing)
 
@@ -30,9 +30,14 @@ slide with the search words highlighted, a jump to 37:02 in a lecture, a filtere
 - **Ask**: answers questions with Gemma 3 1B running on the device and cites the exact slide or
   recording moment. Every citation is checked against the passages the model was given, and questions
   the material doesn't cover get "Not in your materials" (8 of 8 off-topic questions refused).
+- **Recordings with a synced transcript**: import an audio file and Whisper turns it into words on the
+  phone. You can press play straight away: each word is highlighted as it's said, tapping one jumps to
+  it, and skipping ahead moves transcription there first.
+- **Recite, an open-source library**: the synced transcript is a [separate Kotlin library](recite/README.md)
+  for any Media3 player, with its own tests, API check and sample app.
 - **Built for real phones**: image-only pages are read with on-device OCR, and indexing runs as a
-  resumable foreground job. The 584 MB language model ships as an on-demand Play AI pack, so the app
-  itself is a 38.7 MB download.
+  resumable foreground job. The 584 MB language model ships as an on-demand Play AI pack, so it isn't
+  part of the app's own download.
 
 ## How it works
 
@@ -40,7 +45,8 @@ slide with the search words highlighted, a jump to 37:02 in a lecture, a filtere
 flowchart LR
   subgraph Import
     PDF[PDF / slides] --> X[Text per page<br/>ML Kit OCR fallback]
-    VTT[.vtt captions] --> T[~30 s timed chunks]
+    VTT[.vtt captions] --> T[~30 s chunks with word times]
+    AUD[Recording] --> W[Whisper, 30 s at a time<br/>part being played first] --> T
     X --> C[Chunks in Room<br/>module · week · page / time]
     T --> C
   end
@@ -53,7 +59,7 @@ flowchart LR
   EMB --> S
   K --> F[Reciprocal rank fusion]
   S --> F
-  F --> R[Slide page or timestamp]
+  F --> R[Slide page or exact word<br/>in the recording]
   F --> A[Ask: Gemma 3 1B<br/>answer with checked citations]
 ```
 
@@ -62,6 +68,8 @@ The heavy work happens once, at import time. A search only touches the prepared 
 | Directory | Contents |
 | --- | --- |
 | `app/` | Kotlin and Compose UI, Room, background import, LiteRT embedding runner, LiteRT-LM answering, rank fusion |
+| `speech/` | Whisper (whisper.cpp) over JNI, audio decoding, word times |
+| `recite-core/`, `recite-media3/`, `recite-compose/` | [Recite](recite/README.md), the synced-transcript library, and `recite-sample/` |
 | `native/` | C++17 tokenizer, index, BM25, query lexer, parser, planner and executor, JNI bridge, desktop CLI |
 | `ml/` | Test set, distillation, LiteRT export, int8 quantisation, one evaluation harness for every method |
 | `web/` | Landing page (Cloudflare Pages) |
@@ -109,8 +117,9 @@ Requirements: Android Studio with the NDK and CMake 3.22 or newer, JDK 21, and a
 Android 10 or later. The ML pipeline needs Python 3.11.
 
 ```sh
-./gradlew assembleDebug installDebug   # app and native library
-./gradlew testDebugUnitTest            # JVM and Robolectric UI tests
+scripts/install_speech_model.sh        # Whisper tiny.en (32 MB), needed to import audio
+./gradlew :app:installDebug            # app and native libraries
+./gradlew testDebugUnitTest :recite-core:test   # JVM and Robolectric UI tests
 
 # C++ engine on the desktop (tests also pass under ASan and UBSan)
 cmake -S native -B native/build && cmake --build native/build && ctest --test-dir native/build
@@ -122,7 +131,8 @@ python ml/quantize.py --name student-l3
 python ml/eval.py --method hybrid --model models/student-l3/model_int8.tflite --split test
 ```
 
-Model files are build outputs and aren't committed. The lecture slides used for evaluation are
+Model files aren't committed. Without the embedding model the app still builds and searches by keyword
+only; without the speech model it still imports PDFs and captions. The lecture slides used for evaluation are
 university copyright, so they aren't in the repo either, but the labelled questions are
 ([`ml/data/questions.json`](ml/data/questions.json)).
 
@@ -130,14 +140,19 @@ university copyright, so they aren't in the repo either, but the labelled questi
 
 - **Privacy enforced by the OS**: there's no account, no server and no analytics. The network
   permissions ML Kit adds are removed in the manifest.
-- **Captions, not audio**: students already have caption files from the lecture portal. I prototyped
-  on-device Whisper and decided not to ship it, because captions import in seconds and cost no battery.
+- **Captions first, audio when you have it**: caption files still import in seconds and cost no battery.
+  An earlier version stopped there. Whisper earned its place once a transcript could follow the audio
+  word by word, so recordings without captions work too, and captions can be given their audio later.
+  Then the caption text stays as it was and only the word times change.
+- **One word at a time, cheaply**: the current word is read only while drawing, so a new word recomposes
+  nothing, even in an hour-long transcript.
 - **Measured honestly**: one harness scores every method, the test split is frozen, and thresholds
   are tuned only on the dev split. Results come with confidence intervals, and I don't claim gains
   that aren't statistically significant.
 
 ## Credits
 
+[Whisper](https://github.com/openai/whisper) and [whisper.cpp](https://github.com/ggml-org/whisper.cpp) (MIT),
 [all-MiniLM-L6-v2](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2) (Apache 2.0), Gemma 3 1B
 (Gemma terms of use), [LiteRT](https://ai.google.dev/edge/litert), [ML Kit](https://developers.google.com/ml-kit),
 [PdfBox-Android](https://github.com/TomRoush/PdfBox-Android), [GoogleTest](https://github.com/google/googletest).

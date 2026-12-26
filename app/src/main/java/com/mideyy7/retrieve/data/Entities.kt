@@ -33,7 +33,15 @@ data class Document(
     val sourceUri: String,
     val importedAt: Long,
     val error: String? = null,
-)
+    /**
+     * The recording's audio (added in schema v4). Equal to [sourceUri] when the audio itself was
+     * imported; set later when a student adds the audio to imported captions; null for captions alone.
+     */
+    val audioUri: String? = null,
+) {
+    /** Imported as a caption file, so its text is the lecturer's own captions, not a transcription. */
+    val isCaptions get() = type == DocType.AUDIO && audioUri != sourceUri
+}
 
 @Entity(
     tableName = "chunks",
@@ -67,16 +75,40 @@ data class Chunk(
     @ColumnInfo(defaultValue = "0") val ocr: Boolean = false,
     /** float32 little-endian embedding, filled in Phase 5. */
     @ColumnInfo(typeAffinity = ColumnInfo.BLOB) val embedding: ByteArray? = null,
+    /** When each word of [text] is said, for recordings; see [WordTimes] (added in schema v4). */
+    @ColumnInfo(typeAffinity = ColumnInfo.BLOB) val wordTimes: ByteArray? = null,
+    /** True if [wordTimes] were worked out from caption times rather than measured from the audio. */
+    @ColumnInfo(defaultValue = "0") val wordTimesEstimated: Boolean = false,
 ) {
     // ByteArray uses identity equality, so data-class equals would be wrong without these.
     override fun equals(other: Any?): Boolean =
         other is Chunk && id == other.id && stableKey == other.stableKey && docId == other.docId &&
             module == other.module && week == other.week && page == other.page &&
             startMs == other.startMs && text == other.text && ocr == other.ocr &&
-            (embedding?.contentEquals(other.embedding) ?: (other.embedding == null))
+            wordTimesEstimated == other.wordTimesEstimated && embedding.contentEquals(other.embedding) &&
+            wordTimes.contentEquals(other.wordTimes)
 
     override fun hashCode(): Int = stableKey.hashCode()
 }
+
+/**
+ * One stretch of a recording as the speech model heard it (added in schema v4). Neighbours overlap
+ * and are joined into chunks. Kept so an interrupted transcription carries on where it stopped.
+ */
+@Entity(
+    tableName = "transcript_windows",
+    primaryKeys = ["docId", "startMs"],
+    foreignKeys = [
+        ForeignKey(entity = Document::class, parentColumns = ["id"], childColumns = ["docId"], onDelete = ForeignKey.CASCADE),
+    ],
+)
+class TranscriptWindow(
+    val docId: Long,
+    val startMs: Long,
+    val endMs: Long,
+    val text: String,
+    @ColumnInfo(typeAffinity = ColumnInfo.BLOB) val wordTimes: ByteArray,
+)
 
 /** A chunk with the name and type of its document, for displaying search results. */
 data class ChunkWithDoc(

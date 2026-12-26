@@ -1,0 +1,11 @@
+public final class io/github/mideyy7/recite/media3/ReciteState {
+	public fun <init> (Landroidx/media3/common/Player;Lio/github/mideyy7/recite/Transcript;Ljava/lang/String;)V
+	public synthetic fun <init> (Landroidx/media3/common/Player;Lio/github/mideyy7/recite/Transcript;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getCurrentIndex ()Lkotlinx/coroutines/flow/StateFlow;
+	public final fun getCurrentWord ()Lio/github/mideyy7/recite/Word;
+	public final fun getTranscript ()Lkotlinx/coroutines/flow/StateFlow;
+	public final fun release ()V
+	public final fun seekTo (Lio/github/mideyy7/recite/Word;)V
+	public final fun setTranscript (Lio/github/mideyy7/recite/Transcript;)V
+}
+

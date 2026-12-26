@@ -6,6 +6,8 @@ import androidx.work.WorkManager
 import com.mideyy7.retrieve.data.RetrieveDatabase
 import com.mideyy7.retrieve.ingest.ImportRepository
 import com.mideyy7.retrieve.ingest.LibraryRepository
+import com.mideyy7.retrieve.ingest.PlaybackPositions
+import com.mideyy7.retrieve.ingest.SpeechService
 import com.mideyy7.retrieve.search.KeywordIndexStore
 import com.mideyy7.retrieve.search.SemanticIndex
 import com.mideyy7.retrieve.search.TextEmbedder
@@ -23,6 +25,8 @@ class RetrieveApp : Application() {
     val semanticIndex: SemanticIndex by lazy { SemanticIndex(database) }
     val imports: ImportRepository by lazy { ImportRepository(this, database, WorkManager.getInstance(this)) }
     val slides: SlideRenderer by lazy { SlideRenderer(this, database) }
+    val speech: SpeechService by lazy { SpeechService(this) }
+    val playback = PlaybackPositions()
     val library: LibraryRepository by lazy {
         LibraryRepository(database, WorkManager.getInstance(this), imports, keywordIndex, semanticIndex)
     }
@@ -33,6 +37,8 @@ class RetrieveApp : Application() {
      * missing and load the semantic index.
      */
     suspend fun prepareSemanticSearch() {
+        // The model isn't in Git, so a fresh clone may not have it: search by keyword only.
+        if (!TextEmbedder.isAvailable(this)) return
         val prefs = getSharedPreferences("embedding", MODE_PRIVATE)
         val current = embedder.info.sha256
         if (prefs.getString("model_sha256", null) != current) {

@@ -63,12 +63,22 @@ class CaptionsTest {
     @Test
     fun shortTailIsFoldedIntoThePreviousChunk() {
         val cues = listOf(Cue(0, 31_000, "long"), Cue(31_500, 34_000, "tail"))
-        assertEquals(listOf(TimedChunk(0, 34_000, "long tail")), TimedChunker.merge(cues))
+        assertEquals(listOf(TimedChunk(0, 34_000, "long tail")), TimedChunker.merge(cues).withoutWords())
     }
 
     @Test
     fun singleShortRecordingIsOneChunk() {
-        assertEquals(listOf(TimedChunk(1_000, 5_000, "hi there")), TimedChunker.merge(listOf(Cue(1_000, 3_000, "hi"), Cue(3_000, 5_000, "there"))))
+        assertEquals(listOf(TimedChunk(1_000, 5_000, "hi there")), TimedChunker.merge(listOf(Cue(1_000, 3_000, "hi"), Cue(3_000, 5_000, "there"))).withoutWords())
         assertTrue(TimedChunker.merge(emptyList()).isEmpty())
+    }
+
+    private fun List<TimedChunk>.withoutWords() = map { it.copy(words = emptyList()) }
+
+    @Test
+    fun everyWordOfAChunkGetsATimeInsideItsOwnCue() {
+        val chunk = TimedChunker.merge(listOf(Cue(1_000, 3_000, "hi all"), Cue(4_000, 5_000, "there"))).single()
+        assertEquals(chunk.text, chunk.words.joinToString(" ") { it.text })
+        assertEquals(listOf(1_000L, 4_000L), listOf(chunk.words[0].startMs, chunk.words[2].startMs))
+        assertEquals(3_000L, chunk.words[1].endMs)
     }
 }

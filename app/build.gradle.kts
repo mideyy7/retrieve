@@ -80,9 +80,10 @@ android {
         compose = true
     }
 
-    // The embedding model is memory-mapped from the APK, which needs it stored uncompressed.
+    // The embedding model is memory-mapped from the APK, which needs it stored uncompressed; the speech
+    // model is already packed as small as it gets.
     androidResources {
-        noCompress += "tflite"
+        noCompress += listOf("tflite", "bin")
     }
 
     testOptions {
@@ -94,9 +95,14 @@ android {
     sourceSets.getByName("debug").assets.directories.add("$projectDir/schemas")
     // Query sets for on-device checks (ParityDumpTest), shared with the desktop scripts.
     sourceSets.getByName("androidTest").assets.directories.add("$rootDir/bench")
+    // The sample app's public domain recording, for RecordingEndToEndTest.
+    sourceSets.getByName("androidTest").assets.directories.add("$rootDir/recite-sample/src/main/assets")
 }
 
 dependencies {
+    implementation(project(":recite-compose"))
+    implementation(project(":speech"))
+    implementation(libs.media3.exoplayer)
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)

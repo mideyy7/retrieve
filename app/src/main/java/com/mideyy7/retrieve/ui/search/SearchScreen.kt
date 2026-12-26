@@ -72,6 +72,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.mideyy7.retrieve.R
 import com.mideyy7.retrieve.search.IndexState
+import com.mideyy7.retrieve.search.MatchTime
 import com.mideyy7.retrieve.search.SearchResult
 import com.mideyy7.retrieve.search.Snippets
 import com.mideyy7.retrieve.ui.components.citation
@@ -121,7 +122,7 @@ fun SearchScreen(
             onCopy = { r ->
                 vm.commit()
                 val c = r.hit.chunk
-                if (copyText(context, "Citation", citation(c.module, c.week, r.hit.docName, r.hit.docType, c.page, c.startMs))) {
+                if (copyText(context, "Citation", citation(c.module, c.week, r.hit.docName, r.hit.docType, c.page, MatchTime.of(c, query)))) {
                     scope.launch { snackbar.showSnackbar("Copied where this is") }
                 }
             },
@@ -278,7 +279,7 @@ private fun StartContent(
             ) {
                 Text("Start with one week", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
                 Text(
-                    "Pick the PDFs for a week of lectures, or the captions file (.vtt) of a recording. They're read and indexed on your device.",
+                    "Pick the PDFs for a week of lectures, or a recording as audio or captions (.vtt). They're read and indexed on your device.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onPrimaryContainer,
                 )

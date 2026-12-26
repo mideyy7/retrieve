@@ -6,6 +6,7 @@ import com.mideyy7.retrieve.data.DocType
 import com.mideyy7.retrieve.data.Document
 import com.mideyy7.retrieve.data.RetrieveDatabase
 import com.mideyy7.retrieve.data.StableKeys
+import com.mideyy7.retrieve.data.WordTimes
 import java.io.Closeable
 
 /** An opened PDF: its text layer and an OCR engine for the same file. */
@@ -63,7 +64,7 @@ class DocumentIndexer(
 
     /**
      * A recording, indexed from its captions: cues merged into ~30 s chunks keyed by start time, so a
-     * search hit can say (and later play) "12:40". Whisper transcripts will feed the same path.
+     * search hit can say "12:40". Imported audio goes through RecordingTranscriber instead.
      */
     private suspend fun indexCaptions(doc: Document): IndexOutcome {
         val cues = try {
@@ -86,6 +87,8 @@ class DocumentIndexer(
                 page = null,
                 startMs = c.startMs,
                 text = c.text,
+                wordTimes = WordTimes.encode(c.words),
+                wordTimesEstimated = true,
             )
         }
         db.ingest().replaceChunksAndMarkReady(doc.id, chunks)

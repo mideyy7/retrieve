@@ -1,5 +1,9 @@
 package com.mideyy7.retrieve.ui.viewer
 
+import android.net.Uri
+import androidx.activity.compose.LocalActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -24,7 +28,10 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -38,14 +45,19 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.mideyy7.retrieve.R
@@ -64,7 +76,6 @@ import com.mideyy7.retrieve.ui.components.timestamp
 import com.mideyy7.retrieve.ui.slides.SlideImage
 import com.mideyy7.retrieve.ui.theme.Mono
 import com.mideyy7.retrieve.ui.theme.moduleColor
-import androidx.compose.ui.graphics.Color
 import kotlinx.coroutines.launch
 
 /**
@@ -81,6 +92,19 @@ fun ViewerScreen(onBack: () -> Unit, vm: ViewerViewModel = viewModel()) {
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     LaunchedEffect(missing) { if (missing) onBack() }
+    val recording by vm.recording.collectAsStateWithLifecycle()
+    val player by vm.player.collectAsStateWithLifecycle()
+    val message by vm.message.collectAsStateWithLifecycle()
+    LaunchedEffect(message) {
+        message?.let {
+            snackbar.showSnackbar(it)
+            vm.messageShown()
+        }
+    }
+    val activity = LocalActivity.current
+    // There are no playback controls outside this screen, so sound stops with it (but not on rotation).
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { if (activity?.isChangingConfigurations != true) player?.pause() }
+    val pickAudio = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let(vm::addAudio) }
 
     val s = state
     val pager = rememberPagerState(initialPage = s?.initialIndex ?: 0) { s?.pages?.size ?: 0 }
@@ -114,7 +138,9 @@ fun ViewerScreen(onBack: () -> Unit, vm: ViewerViewModel = viewModel()) {
                         IconButton(onClick = { shareText(context, "“${current.text.take(600)}”\n— ${where(current)}") }) {
                             Icon(Icons.Filled.Share, "Share passage")
                         }
-                        if (s.doc.type != DocType.AUDIO) {
+                        if (s.doc.type == DocType.AUDIO) {
+                            if (recording.transcribing == null && recording.transcript.words.isNotEmpty()) ExportMenu(displayName(s.doc.name), vm::export)
+                        } else {
                             IconButton(onClick = {
                                 if (!openOriginal(context, s.doc.sourceUri, "application/pdf")) say("No app here can open PDFs")
                             }) { Icon(painterResource(R.drawable.ic_open_in_new), "Open the PDF in another app") }
@@ -127,7 +153,15 @@ fun ViewerScreen(onBack: () -> Unit, vm: ViewerViewModel = viewModel()) {
         if (s == null) return@Scaffold
         val terms = remember(vm.route.query) { Snippets.queryTerms(vm.route.query) }
         if (s.doc.type == DocType.AUDIO) {
-            Transcript(s, terms, Modifier.padding(padding))
+            val p = player
+            if (p != null) {
+                RecordingPlayback(p, recording, s.doc.module, terms, Modifier.padding(padding))
+            } else if (s.doc.audioUri == null) { // otherwise the player is about to appear
+                Column(Modifier.padding(padding)) {
+                    Transcript(s, terms, Modifier.weight(1f))
+                    AddAudioBar { pickAudio.launch(arrayOf("audio/*", "application/ogg")) }
+                }
+            }
         } else {
             Column(Modifier.padding(padding).fillMaxSize()) {
                 HorizontalPager(pager, modifier = Modifier.weight(1f), beyondViewportPageCount = 1, key = { s.pages[it].page ?: it }) { i ->
@@ -182,6 +216,35 @@ private fun PagerBar(label: String, canBack: Boolean, canForward: Boolean, onBac
             FilledTonalIconButton(onClick = onBack, enabled = canBack) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "Previous") }
             Text(label, style = MaterialTheme.typography.labelLarge)
             FilledTonalIconButton(onClick = onForward, enabled = canForward) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, "Next") }
+        }
+    }
+}
+
+/** Shown under captions imported without their audio. */
+@Composable
+private fun AddAudioBar(onAdd: () -> Unit) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainer, tonalElevation = 2.dp) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text("Add this recording's audio to listen along.", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+            FilledTonalButton(onClick = onAdd) { Text("Add audio") }
+        }
+    }
+}
+
+@Composable
+private fun ExportMenu(name: String, onExport: (Uri, srt: Boolean) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    val vtt = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/vtt")) { uri -> uri?.let { onExport(it, false) } }
+    val srt = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/x-subrip")) { uri -> uri?.let { onExport(it, true) } }
+    Box {
+        IconButton(onClick = { open = true }) { Icon(painterResource(R.drawable.ic_captions), "Save captions") }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            DropdownMenuItem(text = { Text("Save as WebVTT") }, onClick = { open = false; vtt.launch("$name.vtt") })
+            DropdownMenuItem(text = { Text("Save as SRT") }, onClick = { open = false; srt.launch("$name.srt") })
         }
     }
 }

@@ -1,6 +1,7 @@
 package com.mideyy7.retrieve.ui.importer
 
 import com.mideyy7.retrieve.ingest.FilenameTagParser
+import com.mideyy7.retrieve.data.DocType
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -55,5 +56,11 @@ class ImportDraftTest {
         assertEquals(com.mideyy7.retrieve.data.DocType.AUDIO, typeForFile("COMP23311 202627 - W3 L1 - Unit Testing.vtt"))
         assertEquals(com.mideyy7.retrieve.data.DocType.AUDIO, typeForFile("lecture.VTT"))
         assertEquals(com.mideyy7.retrieve.data.DocType.SLIDES, typeForFile("week4.pdf"))
+    }
+
+    @Test
+    fun audioAndCaptionFilesAreRecordings() {
+        for (name in listOf("W3 L1.vtt", "lecture.M4A", "a.mp3", "b.opus")) assertEquals(DocType.AUDIO, typeForFile(name))
+        for (name in listOf("slides.pdf", "mp3", "notes")) assertEquals(DocType.SLIDES, typeForFile(name))
     }
 }

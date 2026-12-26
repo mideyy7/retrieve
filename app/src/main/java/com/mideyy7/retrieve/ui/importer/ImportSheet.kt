@@ -36,6 +36,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mideyy7.retrieve.data.DocType
 import com.mideyy7.retrieve.data.Weeks
+import com.mideyy7.retrieve.ingest.FileKinds
 import com.mideyy7.retrieve.ui.components.ModuleField
 import com.mideyy7.retrieve.ui.components.WeekField
 import com.mideyy7.retrieve.ui.library.label
@@ -147,7 +148,7 @@ private fun DraftRowView(
                 )
                 WeekField(check.weekText, { callbacks.onRowWeek(row.uri, it) }, isError = check.week == null)
                 if (row.type == DocType.AUDIO) {
-                    Text("Recording (captions)", style = MaterialTheme.typography.bodyMedium)
+                    Text(if (FileKinds.isCaptions(row.name)) "Recording (captions)" else "Recording (audio, transcribed on this device)", style = MaterialTheme.typography.bodyMedium)
                 } else {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf(DocType.SLIDES, DocType.PDF).forEach { t ->

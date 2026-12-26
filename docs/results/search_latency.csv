@@ -1,0 +1,4 @@
+date,git_commit,device,soc,android,chunks,path,n,p50_ms,p90_ms,p99_ms,max_ms,script
+2026-12-26,aead234,samsung SM-T505N,SM6115,12,836,"keyword (Kotlin->JNI->C++ BM25, top 20)",330,3.369,17.832,22.026,30.355,scripts/search_latency.sh
+2026-12-26,aead234,samsung SM-T505N,SM6115,12,836,"app search, query-language queries (keyword + Room)",103,25.280,34.225,39.578,40.673,scripts/search_latency.sh
+2026-12-26,aead234,samsung SM-T505N,SM6115,12,836,"app search, plain questions (hybrid: embed + semantic + RRF + Room)",228,144.664,150.415,161.027,170.857,scripts/search_latency.sh
