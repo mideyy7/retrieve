@@ -1,0 +1,20 @@
+public final class io/github/mideyy7/recite/compose/ReciteStyle {
+	public static final field $stable I
+	public fun <init> ()V
+	public synthetic fun <init> (Landroidx/compose/ui/text/TextStyle;JJJFILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Landroidx/compose/ui/text/TextStyle;JJJFLkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getCurrentWordBackground-0d7_KjU ()J
+	public final fun getCurrentWordColor-0d7_KjU ()J
+	public final fun getMarkedWordBackground-0d7_KjU ()J
+	public final fun getParagraphSpacing-D9Ej5fM ()F
+	public final fun getTextStyle ()Landroidx/compose/ui/text/TextStyle;
+}
+
+public final class io/github/mideyy7/recite/compose/ReciteTranscriptKt {
+	public static final fun ReciteTranscript (Lio/github/mideyy7/recite/media3/ReciteState;Landroidx/compose/ui/Modifier;Lkotlin/jvm/functions/Function1;Lio/github/mideyy7/recite/compose/ReciteStyle;Landroidx/compose/foundation/layout/PaddingValues;Lkotlin/jvm/functions/Function1;Landroidx/compose/runtime/Composer;II)V
+}
+
+public final class io/github/mideyy7/recite/compose/RememberReciteStateKt {
+	public static final fun rememberReciteState (Landroidx/media3/common/Player;Lio/github/mideyy7/recite/Transcript;Ljava/lang/String;Landroidx/compose/runtime/Composer;II)Lio/github/mideyy7/recite/media3/ReciteState;
+}
+

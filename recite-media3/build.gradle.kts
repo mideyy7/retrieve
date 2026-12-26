@@ -1,5 +1,6 @@
 plugins {
     alias(libs.plugins.android.library)
+    alias(libs.plugins.maven.publish)
 }
 
 android {
@@ -17,7 +18,9 @@ android {
     sourceSets.getByName("test").kotlin.directories.add("src/testShared/kotlin")
 }
 
-kotlin { explicitApi() }
+kotlin {
+    explicitApi()
+}
 
 dependencies {
     // Part of the public API: apps pass in a Player and read words and flows.

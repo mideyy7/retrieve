@@ -1,6 +1,7 @@
 plugins {
     alias(libs.plugins.android.library)
     alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.maven.publish)
 }
 
 android {
@@ -19,7 +20,9 @@ android {
     sourceSets.getByName("test").kotlin.directories.add("../recite-media3/src/testShared/kotlin")
 }
 
-kotlin { explicitApi() }
+kotlin {
+    explicitApi()
+}
 
 dependencies {
     api(project(":recite-media3"))
