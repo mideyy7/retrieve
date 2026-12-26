@@ -3,6 +3,7 @@ package io.github.mideyy7.recite
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 class TranscriptChunkTest {
     private fun words(vararg w: Pair<String, Long>, length: Long = 300) = w.map { Word(it.first, it.second, it.second + length) }
@@ -48,6 +49,28 @@ class TranscriptChunkTest {
     @Test fun `no chunks and silent chunks give an empty transcript`() {
         assertEquals(Transcript.Empty, TranscriptChunk.join(emptyList()))
         assertEquals(Transcript.Empty, TranscriptChunk.join(listOf(TranscriptChunk(0, 10, emptyList()), TranscriptChunk(5, 15, emptyList()))))
+    }
+
+    /**
+     * What Whisper tiny.en heard in 30 s stretches of a public domain LibriVox reading of the
+     * Gettysburg Address (columns: stretch start, stretch end, word start, word end, word).
+     */
+    @Test fun `real speech has no repeated or missing words where stretches join`() {
+        val chunks = javaClass.getResource("/gettysburg_chunks.tsv")!!.readText().lines().filter { it.isNotEmpty() }.map { it.split('\t') }
+            .groupBy { it[0].toLong() to it[1].toLong() }
+            .map { (span, rows) -> TranscriptChunk(span.first, span.second, rows.map { Word(it[4], it[2].toLong(), it[3].toLong()) }) }
+        val joined = TranscriptChunk.join(chunks).words
+        val text = joined.joinToString(" ") { it.text }.lowercase().filter { it.isLetter() || it == ' ' }
+        for (seam in listOf(
+            "brought forth on this continent a new nation conceived in liberty",
+            "we have come to dedicate a portion of that field as a final resting place",
+            "who struggled here have consecrated",
+            "it is rather for us to be here dedicated to the great task remaining before us",
+            // The model misheard "of the people" as "of of people" well before the cut; joining can't mend
+            // that, but it does drop the "Bye!" it made up on the cut edge.
+            "people by the people for the people shall not perish",
+        )) assertTrue(seam in text, "\"$seam\" is not in: $text")
+        joined.zipWithNext { a, b -> assertTrue(a.startMs <= b.startMs) }
     }
 
     /** Cuts known speech into overlapping chunks the way a model would hear it, and checks nothing changes. */
