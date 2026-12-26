@@ -39,6 +39,23 @@ Devices: laptop figures are from an Apple M1 (8 GB). On-device figures are from 
 | Device vs laptop parity | keyword 40/40 identical; semantic top-1 100/100, top-5 96/100 | `parity.csv` | `scripts/parity_check.py`, `scripts/semantic_parity.py` |
 | Indexing resumes after a force-stop | 181 of 181 chunks, no duplicates | `resume_check.csv` | `scripts/resume_check.sh` |
 
+## Recordings
+
+These need a real device, or labels made by ear, and haven't been measured yet. An emulator runs on the
+laptop's processor, so its figures aren't used.
+
+| Claim | Value | CSV | Command |
+| --- | --- | --- | --- |
+| Transcription speed | to be measured | `recordings_device.csv`, `times_real_time` | `scripts/recording_bench.sh <recordings>` |
+| Tap to playback | to be measured | `recordings_device.csv`, `jump_median_ms` | same |
+| Captions ahead of playback | to be measured | `recordings_device.csv`, `lead_min_s`, `first_caption_s` | same |
+| Memory with a 1-hour recording | to be measured | `recordings_device.csv`, `peak_pss_mb` | same, with a 1-hour file |
+| Word time error | to be measured | `sync_error.csv` | `scripts/sync_error.py <words.tsv> <labels.txt>` |
+| Recompositions when the word changes | 0, over 20 words | (test) | `./gradlew :recite-compose:testDebugUnitTest` (`ReciteTranscriptTest`) |
+
+For word time error, label about 200 words from 5 recordings by ear. Tap to playback runs until the
+player's clock moves again, and leaves out the speaker's own delay. Use openly licensed recordings.
+
 ## Caveats
 
 - Q&A v2 was designed after reading v1's answers (looking at the types of failure, not tuning per
