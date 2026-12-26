@@ -156,7 +156,7 @@ fun ViewerScreen(onBack: () -> Unit, vm: ViewerViewModel = viewModel()) {
             val p = player
             if (p != null) {
                 RecordingPlayback(p, recording, s.doc.module, terms, Modifier.padding(padding))
-            } else {
+            } else if (s.doc.audioUri == null) { // otherwise the player is about to appear
                 Column(Modifier.padding(padding)) {
                     Transcript(s, terms, Modifier.weight(1f))
                     AddAudioBar { pickAudio.launch(arrayOf("audio/*", "application/ogg")) }
