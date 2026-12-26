@@ -39,6 +39,8 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.navigation
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
+import com.mideyy7.retrieve.data.Chunk
+import com.mideyy7.retrieve.search.MatchTime
 import com.mideyy7.retrieve.ui.about.AboutScreen
 import com.mideyy7.retrieve.ui.ask.AskScreen
 import com.mideyy7.retrieve.ui.document.DocumentScreen
@@ -65,8 +67,20 @@ import kotlinx.serialization.Serializable
 @Serializable data object AboutRoute
 @Serializable data class DocumentRoute(val id: Long)
 
-/** A place in a file, full screen: [page] for PDFs, [startMs] (>= 0) for recordings; [query] is highlighted. */
-@Serializable data class ViewerRoute(val docId: Long, val page: Int = 0, val startMs: Long = -1, val query: String = "")
+/**
+ * A place in a file, full screen: [page] for PDFs, [startMs] (>= 0) for recordings; [query] is
+ * highlighted. [playMs] (>= 0) is the exact word a result matched, and starts a recording there.
+ */
+@Serializable data class ViewerRoute(
+    val docId: Long,
+    val page: Int = 0,
+    val startMs: Long = -1,
+    val query: String = "",
+    val playMs: Long = -1,
+)
+
+private fun viewerRoute(c: Chunk, query: String) =
+    ViewerRoute(c.docId, c.page ?: 0, c.startMs ?: -1, query, playMs = MatchTime.of(c, query) ?: -1)
 
 private enum class Tab(val label: String, val graph: Any, val icon: @Composable () -> Unit) {
     Search("Search", SearchTab, { Icon(Icons.Filled.Search, contentDescription = null) }),
@@ -100,10 +114,10 @@ fun RetrieveApp() {
         if (uris.isNotEmpty()) importVm.onFilesPicked(uris)
     }
 
-    // PDFs, and lecture captions (.vtt) exported from the video portal. Android's media index often
+    // PDFs, lecture audio, and lecture captions (.vtt) exported from the video portal. Android's media index often
     // types .vtt as application/octet-stream (seen on the test tablet), so allow that too; the
     // import sheet decides by file extension.
-    val fileTypes = arrayOf("application/pdf", "text/vtt", "application/octet-stream")
+    val fileTypes = arrayOf("application/pdf", "audio/*", "text/vtt", "application/octet-stream")
     // Android 13+ needs permission for the indexing progress notification. Asked once, just before
     // the first import (when it's clear why); the picker opens whatever the answer, and indexing
     // works without it, only without the notification.
@@ -155,8 +169,7 @@ fun RetrieveApp() {
                     composable<SearchRoute> {
                         SearchScreen(
                             onOpenResult = { r, q ->
-                                val c = r.hit.chunk
-                                nav.navigate(ViewerRoute(c.docId, c.page ?: 0, c.startMs ?: -1, q))
+                                nav.navigate(viewerRoute(r.hit.chunk, q))
                             },
                             onImport = { startImport(null, null) },
                             vm = searchVm,
@@ -167,8 +180,7 @@ fun RetrieveApp() {
                     composable<AskRoute> {
                         AskScreen(
                             onOpenSource = { s, q ->
-                                val c = s.hit.chunk
-                                nav.navigate(ViewerRoute(c.docId, c.page ?: 0, c.startMs ?: -1, q))
+                                nav.navigate(viewerRoute(s.hit.chunk, q))
                             },
                             onSearchInstead = ::openSearch,
                         )
