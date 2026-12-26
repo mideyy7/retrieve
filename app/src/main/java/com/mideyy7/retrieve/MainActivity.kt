@@ -6,6 +6,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.lifecycle.lifecycleScope
+import com.mideyy7.retrieve.work.WordTimeUpgradeWorker
 import com.mideyy7.retrieve.ui.RetrieveApp
 import com.mideyy7.retrieve.ui.theme.RetrieveTheme
 import kotlinx.coroutines.launch
@@ -22,6 +23,7 @@ class MainActivity : ComponentActivity() {
             // from the database in the background in case the file is stale.
             lifecycleScope.launch { retrieveApp.keywordIndex.openThenRebuild() }
             lifecycleScope.launch { retrieveApp.prepareSemanticSearch() }
+            WordTimeUpgradeWorker.enqueue(this)
         }
         setContent {
             RetrieveTheme {
