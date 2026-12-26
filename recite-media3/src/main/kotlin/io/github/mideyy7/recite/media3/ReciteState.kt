@@ -119,11 +119,9 @@ public class ReciteState(
         }
         return C.INDEX_UNSET
     }
-
-    private companion object {
-        /** A word stays current this long into a pause, so the highlight doesn't blink between words. */
-        const val HOLD_MS = 1_500L
-        const val MIN_DELAY_MS = 8L
-        const val MAX_DELAY_MS = 100L
-    }
 }
+
+/** A word stays current this long into a pause, so the highlight doesn't blink between words. */
+private const val HOLD_MS = 1_500L
+private const val MIN_DELAY_MS = 8L
+private const val MAX_DELAY_MS = 100L
