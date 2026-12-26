@@ -15,7 +15,7 @@ constexpr int kMinSamples = WHISPER_SAMPLE_RATE;
 constexpr int64_t kLongestWordMs = 2000;
 
 // The alignment puts a token's time at the end of its sound, about this much late. Measured on speech
-// with known word times (docs/results/word_timing.csv).
+// with known word times. scripts/sync_error.py scores it against words timed by hand.
 constexpr int64_t kAlignmentLagMs = 100;
 
 constexpr int kFrameMs = 10;
